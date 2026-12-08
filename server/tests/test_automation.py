@@ -59,7 +59,7 @@ class AutomationTests(unittest.TestCase):
 
     def test_all_supported_and_inferred_claims_use_type_one(self):
         self.assertEqual(set(helper.VERIFIED), set(range(1, 14)))
-        self.assertEqual(helper.INFERRED, set(range(6, 12)))
+        self.assertEqual(set(helper.VERIFIED) - helper.INFERRED, {1, 3, 4, 5, 6})
         api = FakeAPI([task(i, 1) for i in range(1, 14)])
         report = {}
         self.assertEqual(automation.run(api, {}, self.root, report=report), 0)

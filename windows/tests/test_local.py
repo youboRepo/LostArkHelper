@@ -42,13 +42,13 @@ class LocalTests(unittest.TestCase):
             self.assertEqual(check.execute('SELECT value FROM settings').fetchone()[0], '{}')
 
     def test_activity(self):
-        self.assertEqual(helper.VERSION, '2611')
+        self.assertEqual(helper.VERSION, '2612')
         self.assertEqual(set(helper.VERIFIED), set(range(1, 14)))
-        self.assertEqual(helper.INFERRED, frozenset(range(6, 12)))
+        self.assertEqual(set(helper.VERIFIED) - helper.INFERRED, {1, 3, 4, 5, 6})
         self.assertTrue(all(value == 1 for value in helper.VERIFIED.values()))
 
     def test_inferred_claims_only_claimable_unique_and_confirmed(self):
-        # 用状态机模拟官方查询，验证每个推断 ID 使用相同领取接口及 type=1。
+        # 用状态机模拟官方查询，验证一组推断 ID 使用相同领取接口及 type=1。
         class Fake:
             SIGN_IN = helper.SIGN_IN
             CLAIM = helper.CLAIM
@@ -60,7 +60,7 @@ class LocalTests(unittest.TestCase):
             @classmethod
             def tasks(cls, config):
                 return ([{'id': tid, 'status': 2 if tid in cls.claimed else 1, 'name': 'inferred'}
-                         for tid in range(6, 12)] +
+                         for tid in range(7, 12)] +
                         [{'id': 1, 'status': 0}, {'id': 2, 'status': 2},
                          {'id': 12, 'status': 1}, {'id': 12, 'status': 1},
                          {'id': 99, 'status': 1}])
@@ -71,8 +71,8 @@ class LocalTests(unittest.TestCase):
                 cls.claimed.append(int(form['task_id']))
         report = {}
         self.assertEqual(automation.run(Fake, {}, self.root, report=report), 0)
-        self.assertEqual(Fake.claimed, list(range(6, 12)))
-        self.assertEqual([item['id'] for item in report['claimed']], list(range(6, 12)))
+        self.assertEqual(Fake.claimed, list(range(7, 12)))
+        self.assertEqual([item['id'] for item in report['claimed']], list(range(7, 12)))
         self.assertEqual([item['id'] for item in report['skipped']], [99])
         self.assertFalse((self.root / 'pending-operation.json').exists())
 

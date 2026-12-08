@@ -5,8 +5,11 @@ from pathlib import Path
 import uuid
 
 SOURCE = Path(__file__).resolve().parents[1] / 'source/workflow.json'
+MANIFEST = SOURCE.parents[2] / 'activity-manifest.json'
 
 def expand(workflow):
+    manifest = json.loads(MANIFEST.read_text(encoding='utf-8'))
+    claim_url = 'https://api.bbs.lostark.qq.com/partnergettaskreward' + manifest['version']
     actions = workflow['WFWorkflowActions']
     start = next(i for i, a in enumerate(actions)
                  if a['WFWorkflowActionParameters'].get('WFConditionalActionString') == 'claim')
@@ -29,7 +32,7 @@ def expand(workflow):
     for left, right in zip(starts, starts[1:] + [end]):
         block = actions[left:right]
         claims = [a['WFWorkflowActionParameters'] for a in block
-                  if isinstance(a['WFWorkflowActionParameters'].get('WFURL'), str) and a['WFWorkflowActionParameters']['WFURL'].endswith('/partnergettaskreward2611')]
+                  if a['WFWorkflowActionParameters'].get('WFURL') == claim_url]
         assert len(claims) == 1
         form = claims[0]['WFFormValues']['Value']['WFDictionaryFieldValueItems']
         task_id = int(next(f['WFValue']['Value']['string'] for f in form
@@ -54,28 +57,22 @@ def expand(workflow):
             p = a['WFWorkflowActionParameters']
             if p.get('WFNumberValue') == 5:
                 p['WFNumberValue'] = task_id
-            if isinstance(p.get('WFURL'), str) and p['WFURL'].endswith('/partnergettaskreward2611'):
+            if p.get('WFURL') == claim_url:
                 for field in p['WFFormValues']['Value']['WFDictionaryFieldValueItems']:
                     if field['WFKey']['Value']['string'] == 'task_id':
                         field['WFValue']['Value']['string'] = str(task_id)
             if p.get('WFTextActionText') == '任务 5：领取已确认。':
                 p['WFTextActionText'] = f'任务 {task_id}：领取已确认。'
         return block
-    actions[start + 1:end] = [a for task_id in range(1, 14)
+    actions[start + 1:end] = [a for task_id in manifest['shortcuts']
                               for a in (blocks[task_id] if task_id in blocks else clone(task_id))]
     for a in actions:
         p = a['WFWorkflowActionParameters']
         if p.get('WFMatchTextPattern') == '^(?:2|3|4|5|12|13)$':
             p['WFMatchTextPattern'] = '^(?:[1-9]|1[0-3])$'
-        if 'WFCommentActionText' in p:
-            p['WFCommentActionText'] = p['WFCommentActionText'].replace(
-                '当前 2611 手机白名单 2/3/4/5/12/13，领取 type=1。服务器/Windows 还含 ID 1，历史差异见总说明；新增接口需同步三端。',
-                '2611 手机白名单任务 1–13，领取 type=1。ID 6–11 为根据任务列表及已知接口推断的参数，尚无成功抓包佐证；仅在最新状态为可领取时提交。各端同步维护。')
-            p['WFCommentActionText'] = p['WFCommentActionText'].replace('2611 活动仅领 2/3/4/5/12/13。', '2611 活动仅领任务 1–13（6–11 参数为推断）。')
-    workflow['WFWorkflowName'] = 'LostArkHelper-iPhone-v0.2.0'
     return workflow
 
 if __name__ == '__main__':
     workflow = expand(json.loads(SOURCE.read_text(encoding='utf-8')))
     SOURCE.write_text(json.dumps(workflow, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    print('Updated iPhone catalog: tasks 1–13 (6–11 inferred).')
+    print('Updated iPhone catalog from activity-manifest.json.')

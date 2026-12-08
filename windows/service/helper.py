@@ -108,7 +108,8 @@ def validate_login(config, force=False):
 # 官方 API 的唯一请求出口。合并通用凭据与本次参数，编码为表单；拒绝重定向，验证外层和业务层返回码。
 def request(config, endpoint, extra=None):
     validate_login(config)
-    form = dict(config['form'])
+    # 角色卡积分任务另用 sUniqueRoleId；2612 签到活动表单不含该字段。
+    form = {k: v for k, v in config['form'].items() if k != 'sUniqueRoleId'}
     form.update(extra or {})
     body = urllib.parse.urlencode(form).encode('utf-8')
     req = urllib.request.Request(BASE + endpoint, data=body, headers={
@@ -204,7 +205,7 @@ def main():
         required = ('token', 'user_id', 'openid', 'access_token', 'inv_user_id', 'login_type', 'sRoleld', 'iUin', 'sGiftPartition', 'sGiftArea', 'acctype', 'appid')
         if any(k not in config['form'] or not isinstance(config['form'][k], str) or not config['form'][k] or config['form'][k].startswith('<') for k in required) or config['cookie'].startswith('<'):
             raise ApiError('配置不完整：请在本地填写所有表单字段和 Cookie，数值也请用字符串')
-        if set(config['form']) != set(required):
+        if config['form'].keys() - {*required, 'sUniqueRoleId'}:
             raise ApiError('form 含未知字段；请只保留示例中的字段')
         if os.name == 'posix' and p.stat().st_mode & 0o077:
             print('警告：配置文件可能可被其他用户读取，建议 chmod 600 配置文件。', file=sys.stderr)

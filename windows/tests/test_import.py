@@ -40,6 +40,11 @@ class ImportTests(unittest.TestCase):
             self.assertEqual(config['form']['login_type'], 'qc')
             self.assertEqual(info, dict(server='卡丹', area='卢佩恩', role='测试角色'))
 
+    def test_2612_activity_link_with_app_duplicate_alias(self):
+        query = sample_link().split('?', 1)[1]
+        link = 'https://bbs.lostark.qq.com/teamreward2612/index.html?' + query + '&acctype=qc'
+        self.assertEqual(import_link.parse_link(link), import_link.parse_link(sample_link()))
+
     def test_identical_duplicates_accepted_without_changing_values(self):
         expected = import_link.parse_link(sample_link())
         for suffix in ('&acctype=qc', '&TOKEN=ExampleToken', '&ACCESSTOKEN=ExampleAccess', '&accType=qc&ACCTYPE=qc', '&token=%45xampleToken'):
